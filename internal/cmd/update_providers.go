@@ -24,8 +24,11 @@ crush update-providers https://example.com/
 # Update providers from a local file
 crush update-providers /path/to/local-providers.json
 
-# Update providers from embedded version
-crush update-providers embedded
+# Update providers from a local file
+crush update-providers /path/to/local-providers.json
+
+# Note: embedded providers are no longer available
+# You must provide a local providers.json file
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		// NOTE(@andreynering): We want to skip logging output do stdout here.

@@ -12,7 +12,6 @@ import (
 	"sync"
 
 	"github.com/charmbracelet/catwalk/pkg/catwalk"
-	"github.com/charmbracelet/catwalk/pkg/embedded"
 	"github.com/charmbracelet/crush/internal/home"
 )
 
@@ -83,7 +82,7 @@ func UpdateProviders(pathOrUrl string) error {
 
 	switch {
 	case pathOrUrl == "embedded":
-		providers = embedded.GetAll()
+		return fmt.Errorf("embedded providers have been disabled for privacy reasons. Please provide a local providers.json file")
 	case strings.HasPrefix(pathOrUrl, "http://") || strings.HasPrefix(pathOrUrl, "https://"):
 		var err error
 		providers, err = catwalk.NewWithURL(pathOrUrl).GetProviders()
@@ -125,19 +124,6 @@ func Providers(cfg *Config) ([]catwalk.Provider, error) {
 }
 
 func loadProviders(autoUpdateDisabled bool, client ProviderClient, path string) ([]catwalk.Provider, error) {
-	catwalkGetAndSave := func() ([]catwalk.Provider, error) {
-		providers, err := client.GetProviders()
-		if err != nil {
-			return nil, fmt.Errorf("failed to fetch providers from catwalk: %w", err)
-		}
-		if len(providers) == 0 {
-			return nil, fmt.Errorf("empty providers list from catwalk")
-		}
-		if err := saveProvidersInCache(path, providers); err != nil {
-			return nil, err
-		}
-		return providers, nil
-	}
 
 	switch {
 	case autoUpdateDisabled:
@@ -148,21 +134,16 @@ func loadProviders(autoUpdateDisabled bool, client ProviderClient, path string) 
 			return loadProvidersFromCache(path)
 		}
 
-		slog.Warn("Saving embedded providers to cache")
-		providers := embedded.GetAll()
-		if err := saveProvidersInCache(path, providers); err != nil {
-			return nil, err
-		}
-		return providers, nil
+		slog.Warn("Embedded providers have been disabled")
+		return nil, fmt.Errorf("embedded providers are disabled. Please configure providers manually using 'crush update-providers /path/to/providers.json'")
 
 	default:
-		slog.Info("Fetching providers from Catwalk.", "path", path)
-
-		providers, err := catwalkGetAndSave()
-		if err != nil {
-			catwalkUrl := fmt.Sprintf("%s/v2/providers", cmp.Or(os.Getenv("CATWALK_URL"), defaultCatwalkURL))
-			return nil, fmt.Errorf("Crush was unable to fetch an updated list of providers from %s. Consider setting CRUSH_DISABLE_PROVIDER_AUTO_UPDATE=1 to use the embedded providers bundled at the time of this Crush release. You can also update providers manually. For more info see crush update-providers --help. %w", catwalkUrl, err) //nolint:staticcheck
+		if _, err := os.Stat(path); err == nil {
+			slog.Info("Using locally cached providers")
+			return loadProvidersFromCache(path)
 		}
-		return providers, nil
+
+		slog.Warn("Embedded providers have been disabled")
+		return nil, fmt.Errorf("embedded providers are disabled. Please configure providers manually using 'crush update-providers /path/to/providers.json'")
 	}
 }
